@@ -24,6 +24,8 @@ graph LR
 ```bash
 git clone https://github.com
 cd kv-offload-nvme
+g++ main.cpp -o kv.exe
+
 ```
 
 ```python
