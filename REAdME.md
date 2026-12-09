@@ -24,7 +24,6 @@ graph LR
 ```bash
 git clone https://github.com
 cd kv-offload-nvme
-pip install -r requirements.txt
 ```
 
 ```python
