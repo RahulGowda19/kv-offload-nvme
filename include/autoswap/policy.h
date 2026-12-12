@@ -48,13 +48,17 @@ class ActivityTracker {
   void observe(const std::vector<ProcessInfo>& procs, double now_s);
   // Seconds since the process last used CPU; 0 if it was never seen.
   double idle_seconds(int pid, double now_s) const;
+  // CPU use (percent of one core) between the last two samples; 0 if unknown.
+  double cpu_percent(int pid) const;
 
  private:
   struct Entry {
     std::string name;
+    std::uint64_t start_time = 0;
     std::uint64_t cpu_ms = 0;
     double seen_s = 0;
     double last_active_s = 0;
+    double cpu_percent = 0;
   };
   double active_cpu_percent_;
   std::unordered_map<int, Entry> entries_;

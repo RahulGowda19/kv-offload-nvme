@@ -38,6 +38,14 @@ struct SystemReport {
   bool can_trim = false;
   std::string trim_note;
   bool has_permission = false;  // root / CAP_SYS_NICE / Administrator
+
+  // Power and heat features on this machine.
+  FeatureSupport foreground;   // can autoswap see the app in use?
+  FeatureSupport eco;
+  FeatureSupport boost;
+  FeatureSupport freeze;
+  FeatureSupport heat;         // heat sensor or thermal pressure
+  FeatureSupport power_meter;  // watts for `autoswap power`
 };
 
 enum class CheckLevel { Ok, Info, Warn, Fail };
@@ -50,9 +58,9 @@ struct CheckItem {
 };
 
 enum class Readiness {
-  Ready,        // autoswap will trim idle apps here
-  NeedsSetup,   // it could, after fixing the Fail items
-  MonitorOnly,  // this OS or kernel cannot trim; autoswap only reports
+  Ready,        // everything autoswap can do here is set up
+  NeedsSetup,   // some features need the Fail items fixed; the rest work
+  MonitorOnly,  // it can neither trim nor slow apps here; it only reports
 };
 
 struct Assessment {

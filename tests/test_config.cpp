@@ -116,3 +116,74 @@ TEST(config_min_rss_is_given_in_megabytes) {
   CHECK(r.ok);
   CHECK_EQ(r.config.min_rss_bytes, 200 * kMiB);
 }
+
+TEST(config_power_defaults) {
+  const auto r = parse_args({"run"});
+  CHECK(r.ok);
+  CHECK(r.config.eco);
+  CHECK(r.config.boost);
+  CHECK(!r.config.freeze);
+  CHECK(!r.config.always);
+  CHECK_EQ(r.config.freeze_after_s, 600.0);
+  CHECK_EQ(r.config.cpu_high_percent, 70.0);
+  CHECK_EQ(r.config.cpu_low_percent, 50.0);
+  CHECK_EQ(r.config.foreground_poll_s, 0.25);
+}
+
+TEST(config_power_flags) {
+  const auto r = parse_args({"run", "--no-eco", "--no-boost", "--freeze",
+                             "--freeze-after", "120", "--always"});
+  CHECK(r.ok);
+  CHECK(!r.config.eco);
+  CHECK(!r.config.boost);
+  CHECK(r.config.freeze);
+  CHECK(r.config.always);
+  CHECK_EQ(r.config.freeze_after_s, 120.0);
+}
+
+TEST(config_freeze_after_must_be_positive) {
+  const auto r = parse_args({"run", "--freeze-after", "0"});
+  CHECK(!r.ok);
+  CHECK(r.error.find("--freeze-after") != std::string::npos);
+}
+
+TEST(config_power_command_takes_optional_seconds) {
+  const auto a = parse_args({"power"});
+  CHECK(a.ok);
+  CHECK(a.command == Command::Power);
+  CHECK_EQ(a.power_seconds, 30);
+  const auto b = parse_args({"power", "10"});
+  CHECK(b.ok);
+  CHECK_EQ(b.power_seconds, 10);
+  const auto c = parse_args({"power", "10", "--profile", "gaming"});
+  CHECK(c.ok);
+  CHECK(!parse_args({"power", "0"}).ok);
+}
+
+TEST(config_reset_and_guard_commands) {
+  CHECK(parse_args({"reset"}).command == Command::Reset);
+  const auto g = parse_args({"guard", "123", "/tmp/s"});
+  CHECK(g.ok);
+  CHECK(g.command == Command::Guard);
+  CHECK_EQ(g.guard_pid, 123);
+  CHECK_EQ(g.guard_state_path, std::string("/tmp/s"));
+  CHECK(!parse_args({"guard"}).ok);
+  CHECK(!parse_args({"guard", "123"}).ok);
+}
+
+TEST(config_coding_profile_keeps_dev_servers) {
+  const auto r = parse_args({"run", "--profile", "coding"});
+  CHECK(r.ok);
+  CHECK(is_protected(r.config, "postgres"));
+  CHECK(is_protected(r.config, "com.docker.backend"));
+  CHECK(is_protected(r.config, "qemu-system-x86_64"));
+}
+
+TEST(config_usage_lists_power_commands) {
+  const std::string u = usage_text();
+  CHECK(u.find("autoswap power") != std::string::npos);
+  CHECK(u.find("autoswap reset") != std::string::npos);
+  CHECK(u.find("--freeze") != std::string::npos);
+  CHECK(u.find("--no-eco") != std::string::npos);
+  CHECK(u.find("guard") == std::string::npos);
+}

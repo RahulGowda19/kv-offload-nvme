@@ -20,6 +20,13 @@ add_library(autoswap_core STATIC
   src/policy.cpp
   src/engine.cpp
   src/sysinfo.cpp
+  src/gate.cpp
+  src/group.cpp
+  src/power.cpp
+  src/state.cpp
+  src/power_manager.cpp
+  src/linux_parse.cpp
+  src/win_parse.cpp
   src/platform/linux.cpp
   src/platform/macos.cpp
   src/platform/windows.cpp
@@ -32,7 +39,12 @@ else()
   target_compile_options(autoswap_core PUBLIC -Wall -Wextra -Wpedantic)
 endif()
 if(WIN32)
-  target_link_libraries(autoswap_core PUBLIC psapi user32 advapi32)
+  target_link_libraries(autoswap_core PUBLIC psapi user32 advapi32 powrprof ole32)
+elseif(APPLE)
+  target_link_libraries(autoswap_core PUBLIC "-framework CoreFoundation"
+    "-framework CoreGraphics" "-framework IOKit" "-framework CoreAudio")
+else()
+  target_link_libraries(autoswap_core PUBLIC ${CMAKE_DL_LIBS})
 endif()
 
 add_executable(autoswap src/main.cpp)
@@ -48,6 +60,14 @@ if(AUTOSWAP_BUILD_TESTS)
     tests/test_engine.cpp
     tests/test_platform.cpp
     tests/test_sysinfo.cpp
+    tests/test_gate.cpp
+    tests/test_group.cpp
+    tests/test_power.cpp
+    tests/test_state.cpp
+    tests/test_power_manager.cpp
+    tests/test_linux_parse.cpp
+    tests/test_win_parse.cpp
+    tests/test_power_safety.cpp
   )
   target_include_directories(autoswap_tests PRIVATE tests)
   target_link_libraries(autoswap_tests PRIVATE autoswap_core)

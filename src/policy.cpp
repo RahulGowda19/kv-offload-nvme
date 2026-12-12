@@ -56,7 +56,15 @@ const std::vector<std::string>& system_process_names() {
       "dbus-daemon", "dbus-broker", "xorg", "xwayland", "gnome-shell",
       "mutter", "kwin_x11", "kwin_wayland", "plasmashell", "sway",
       "hyprland", "weston", "pipewire", "pipewire-pulse", "wireplumber",
-      "pulseaudio", "sshd", "gdm", "sddm", "lightdm",
+      "pulseaudio", "sshd", "gdm", "sddm", "lightdm", "(sd-pam)", "xvfb",
+      // Linux window managers, compositors and panels
+      "openbox", "i3", "xfwm4", "xfce4-panel", "xfdesktop", "marco", "mate-panel",
+      "muffin", "cinnamon", "budgie-wm", "awesome", "bspwm", "fluxbox", "icewm",
+      "picom", "compton", "lxpanel", "lxqt-panel", "waybar", "river", "labwc",
+      "wayfire",
+      // Linux desktop services on the typing and dialog path
+      "ibus*", "fcitx*", "gnome-keyring-daemon", "xdg-desktop-portal*", "xdg-document-portal",
+      "at-spi*", "gsd-*", "kded*", "kglobalaccel*", "ksmserver",
       // macOS
       "kernel_task", "launchd", "windowserver", "loginwindow", "coreaudiod",
       "dock", "finder", "systemuiserver",
@@ -86,9 +94,11 @@ void ActivityTracker::observe(const std::vector<ProcessInfo>& procs,
   for (const auto& p : procs) {
     const auto it = entries_.find(p.pid);
     Entry e;
-    if (it == entries_.end() || it->second.name != p.name) {
+    if (it == entries_.end() || it->second.name != p.name ||
+        it->second.start_time != p.start_time) {
       // New process, or the OS reused the pid: assume it is active.
       e.name = p.name;
+      e.start_time = p.start_time;
       e.last_active_s = now_s;
     } else {
       e = it->second;
@@ -99,6 +109,7 @@ void ActivityTracker::observe(const std::vector<ProcessInfo>& procs,
                 ? static_cast<double>(p.cpu_time_ms - e.cpu_ms)
                 : 0.0;
         const double cpu_percent = 100.0 * cpu_delta_ms / (dt * 1000.0);
+        e.cpu_percent = cpu_percent;
         if (cpu_percent >= active_cpu_percent_) e.last_active_s = now_s;
       }
     }
@@ -113,6 +124,11 @@ double ActivityTracker::idle_seconds(int pid, double now_s) const {
   const auto it = entries_.find(pid);
   if (it == entries_.end()) return 0.0;
   return std::max(0.0, now_s - it->second.last_active_s);
+}
+
+double ActivityTracker::cpu_percent(int pid) const {
+  const auto it = entries_.find(pid);
+  return it == entries_.end() ? 0.0 : it->second.cpu_percent;
 }
 
 const char* verdict_label(Verdict v) {

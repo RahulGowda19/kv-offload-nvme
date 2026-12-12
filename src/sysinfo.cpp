@@ -147,6 +147,50 @@ const char* disk_kind_label(DiskKind k) {
   return "unknown disk";
 }
 
+namespace {
+
+std::string or_default(const std::string& note, const char* fallback) {
+  return note.empty() ? std::string(fallback) : note;
+}
+
+void power_items(const SystemReport& r, std::vector<CheckItem>& items) {
+  if (r.foreground.available) {
+    items.push_back({CheckLevel::Ok, "Foreground app",
+                     or_default(r.foreground.note, "can see which app is in use"), ""});
+  } else {
+    items.push_back({CheckLevel::Warn, "Foreground app",
+                     or_default(r.foreground.note, "cannot see which app is in use") +
+                         "; eco, boost and freeze are off",
+                     ""});
+  }
+  items.push_back({r.eco.available ? CheckLevel::Ok : CheckLevel::Warn, "Eco",
+                   or_default(r.eco.note, r.eco.available
+                                              ? "slows background apps when busy, hot or on battery"
+                                              : "cannot slow background apps here"),
+                   ""});
+  items.push_back({r.boost.available ? CheckLevel::Ok : CheckLevel::Info, "Boost",
+                   or_default(r.boost.note, r.boost.available ? "raises the app in use"
+                                                              : "not available here"),
+                   ""});
+  items.push_back({r.heat.available ? CheckLevel::Ok : CheckLevel::Info, "Heat sensor",
+                   or_default(r.heat.note, r.heat.available ? "reads how hot the machine is"
+                                                            : "no heat reading here"),
+                   ""});
+  items.push_back({r.power_meter.available ? CheckLevel::Ok : CheckLevel::Info,
+                   "Power meter",
+                   or_default(r.power_meter.note, r.power_meter.available
+                                                      ? "autoswap power can measure watts"
+                                                      : "no watt reading here"),
+                   ""});
+  items.push_back({CheckLevel::Info, "Freeze",
+                   r.freeze.available
+                       ? "off unless you add --freeze (pauses apps idle in the background)"
+                       : or_default(r.freeze.note, "not available here"),
+                   ""});
+}
+
+}  // namespace
+
 Assessment assess(const SystemReport& r) {
   Assessment a;
   a.items.push_back(trimming_item(r));
@@ -155,8 +199,10 @@ Assessment assess(const SystemReport& r) {
   if (swap_disk_item(r, extra)) a.items.push_back(extra);
   extra = CheckItem{};
   if (permission_item(r, extra)) a.items.push_back(extra);
+  power_items(r, a.items);
 
-  if (!r.can_trim) {
+  const bool can_slow = r.foreground.available && r.eco.available;
+  if (!r.can_trim && !can_slow) {
     a.readiness = Readiness::MonitorOnly;
   } else {
     a.readiness = Readiness::Ready;

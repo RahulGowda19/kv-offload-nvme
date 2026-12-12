@@ -17,6 +17,8 @@ SystemReport linux_ready() {
   r.memory.available_bytes = 8 * kGiB;
   r.memory.swap_total_bytes = 16 * kGiB;
   r.swap_areas = {{"/swapfile", "nvme0n1", DiskKind::Nvme, 16 * kGiB}};
+  // A fully ready desktop also sees the app in front and can use eco mode.
+  r.foreground = r.eco = r.boost = r.heat = r.power_meter = r.freeze = {true, ""};
   return r;
 }
 
@@ -115,8 +117,11 @@ TEST(assess_old_linux_kernel_is_monitor_only_with_upgrade_fix) {
   SystemReport r = linux_ready();
   r.kernel = "5.4.0-150-generic";
   r.can_trim = false;
+  r.eco = {false, "no eco either"};
   const auto a = assess(r);
   CHECK(a.readiness == Readiness::MonitorOnly);
+  r.eco = {true, ""};
+  CHECK(assess(r).readiness == Readiness::Ready);  // eco still works there
   const CheckItem* trim = item(a, "Trimming");
   CHECK(trim && trim->level == CheckLevel::Warn && !trim->fix.empty());
 }
@@ -193,4 +198,73 @@ TEST(pagefile_drive_letter_from_registry_entries) {
   CHECK_EQ(pagefile_drive_letter("d:\\pagefile.sys 0 0"), 'D');
   CHECK_EQ(pagefile_drive_letter("?:\\pagefile.sys"), '\0');
   CHECK_EQ(pagefile_drive_letter(""), '\0');
+}
+
+// ---- power features in check ----------------------------------------------
+
+namespace {
+void all_power_features(SystemReport& r) {
+  for (FeatureSupport* f : {&r.foreground, &r.eco, &r.boost, &r.freeze, &r.heat,
+                            &r.power_meter}) {
+    *f = {true, "works"};
+  }
+}
+}  // namespace
+
+TEST(assess_lists_power_features) {
+  SystemReport r = linux_ready();
+  all_power_features(r);
+  const auto a = assess(r);
+  for (const char* t : {"Foreground app", "Eco", "Boost", "Heat sensor", "Power meter",
+                        "Freeze"}) {
+    CHECK(item(a, t) != nullptr);
+  }
+  CHECK(item_is(a, "Eco", CheckLevel::Ok));
+  CHECK(item_is(a, "Freeze", CheckLevel::Info));
+  CHECK(item(a, "Freeze")->detail.find("--freeze") != std::string::npos);
+  CHECK(a.readiness == Readiness::Ready);
+}
+
+TEST(assess_no_swap_with_eco_needs_setup) {
+  SystemReport r = linux_ready();
+  all_power_features(r);
+  r.memory.swap_total_bytes = 0;
+  r.swap_areas.clear();
+  CHECK(assess(r).readiness == Readiness::NeedsSetup);
+}
+
+TEST(assess_mac_with_eco_is_ready) {
+  SystemReport r;
+  r.os = "macOS";
+  r.can_trim = false;
+  r.swap_managed_by_os = true;
+  r.memory.total_bytes = 16 * kGiB;
+  r.memory.available_bytes = 4 * kGiB;
+  r.foreground = {true, "front window"};
+  r.eco = {true, "background mode"};
+  r.heat = {true, "thermal pressure"};
+  r.boost = {false, "macOS already raises the app in front"};
+  const auto a = assess(r);
+  CHECK(a.readiness == Readiness::Ready);
+  CHECK(item_is(a, "Boost", CheckLevel::Info));
+  CHECK(item_is(a, "Trimming", CheckLevel::Info));
+}
+
+TEST(assess_nothing_can_act_is_monitor_only) {
+  SystemReport r = linux_ready();
+  r.can_trim = false;
+  r.eco = {true, "works"};
+  r.foreground = {false, "GNOME on Wayland"};
+  CHECK(assess(r).readiness == Readiness::MonitorOnly);
+}
+
+TEST(assess_unknown_foreground_warns) {
+  SystemReport r = linux_ready();
+  all_power_features(r);
+  r.foreground = {false, "GNOME/KDE on Wayland: no public way to see the app in front"};
+  const auto a = assess(r);
+  CHECK(item_is(a, "Foreground app", CheckLevel::Warn));
+  CHECK(item(a, "Foreground app")->detail.find("eco, boost and freeze are off") !=
+        std::string::npos);
+  CHECK(a.readiness == Readiness::Ready);  // trimming still works
 }

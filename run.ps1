@@ -1,6 +1,6 @@
 # One command for Windows:
 #   1. builds autoswap with clang (first time, or after the code changed)
-#   2. checks this machine (Windows version, CPU, RAM, pagefile disk, admin)
+#   2. checks this machine (Windows version, CPU, RAM, pagefile disk, heat, admin)
 #   3. starts autoswap
 #
 # Usage (run.cmd passes everything through to this script):
@@ -44,9 +44,9 @@ if (-not $needBuild) {
 if ($needBuild) {
     Write-Host "Building autoswap with $((& $clang --version | Select-Object -First 1)) ..."
     New-Item -ItemType Directory -Force -Path build | Out-Null
-    & $clang -std=c++17 -O2 -Iinclude `
-        src\main.cpp src\config.cpp src\policy.cpp src\engine.cpp src\sysinfo.cpp `
-        src\platform\windows.cpp -lpsapi -luser32 -ladvapi32 -o $bin
+    $sources = @(Get-ChildItem -Path src -Filter *.cpp -File | ForEach-Object { $_.FullName })
+    & $clang -std=c++17 -O2 -Iinclude @sources src\platform\windows.cpp `
+        -lpsapi -luser32 -ladvapi32 -lpowrprof -lole32 -o $bin
     if ($LASTEXITCODE -ne 0) {
         Write-Host 'Build failed. If clang cannot find the Windows libraries, install the'
         Write-Host 'Visual Studio Build Tools (see above) or run this from "Developer PowerShell for VS".'
@@ -59,10 +59,9 @@ if ($needBuild) {
 $check = $LASTEXITCODE
 if ($check -eq 1) {
     Write-Host ''
-    Write-Host 'Fix the [FAIL] items above, then run this again.'
-    exit 1
+    Write-Host 'Some features need setup (see the [FAIL] items above); starting the rest.'
 }
-if ($check -ne 0 -and $check -ne 3) { exit $check }
+if ($check -ne 0 -and $check -ne 1 -and $check -ne 3) { exit $check }
 
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $isAdmin = ([Security.Principal.WindowsPrincipal]$identity).IsInRole(

@@ -39,7 +39,8 @@ const std::vector<Profile>& profiles() {
         "clang", "clang++", "clang-cl", "gcc", "g++", "cc1", "cc1plus", "ld",
         "ld.lld", "lld", "lld-link", "link", "cl", "msbuild", "ninja", "make",
         "cmake", "rustc", "cargo", "rust-analyzer", "go", "gopls", "node",
-        "java"}},
+        "java", "docker", "dockerd", "com.docker.*", "qemu*", "vmmem",
+        "postgres", "mysqld", "redis-server", "mongod"}},
       {"llm",
        "keeps local model servers in RAM and pushes everything else out "
        "first",
@@ -131,16 +132,35 @@ ParseResult parse_args(const std::vector<std::string>& args) {
     if (!pid || *pid <= 0) return fail("not a process id: " + args[1]);
     r.trim_pid = static_cast<int>(*pid);
     i = 2;
+  } else if (cmd == "power") {
+    r.command = Command::Power;
+    if (args.size() > 1 && args[1].rfind("--", 0) != 0) {
+      const auto secs = to_integer(args[1]);
+      if (!secs || *secs <= 0) return fail("power needs a number of seconds above 0");
+      r.power_seconds = static_cast<int>(*secs);
+      i = 2;
+    }
+  } else if (cmd == "reset") {
+    r.command = Command::Reset;
+  } else if (cmd == "guard") {
+    r.command = Command::Guard;
+    if (args.size() < 3) return fail("guard needs a process id and a state file");
+    const auto pid = to_integer(args[1]);
+    if (!pid || *pid <= 0) return fail("not a process id: " + args[1]);
+    r.guard_pid = static_cast<int>(*pid);
+    r.guard_state_path = args[2];
+    i = 3;
   } else {
     return fail("unknown command: " + cmd);
   }
 
   std::string profile_name = "daily";
-  std::optional<double> high, low, interval, idle, cooldown;
+  std::optional<double> high, low, interval, idle, cooldown, freeze_after;
   std::optional<long> max_per_cycle, min_rss_mb;
   std::vector<std::string> extra_protect;
   bool dry_run = false;
   bool verbose = false;
+  bool no_eco = false, no_boost = false, freeze = false, always = false;
 
   for (; i < args.size(); ++i) {
     const std::string& opt = args[i];
@@ -150,6 +170,14 @@ ParseResult parse_args(const std::vector<std::string>& args) {
     }
     if (opt == "--verbose" || opt == "-v") {
       verbose = true;
+      continue;
+    }
+    if (opt == "--no-eco" || opt == "--no-boost" || opt == "--freeze" ||
+        opt == "--always") {
+      no_eco |= opt == "--no-eco";
+      no_boost |= opt == "--no-boost";
+      freeze |= opt == "--freeze";
+      always |= opt == "--always";
       continue;
     }
     if (i + 1 >= args.size()) return fail("missing value after " + opt);
@@ -181,6 +209,8 @@ ParseResult parse_args(const std::vector<std::string>& args) {
       good = integer(max_per_cycle);
     } else if (opt == "--min-rss") {
       good = integer(min_rss_mb);
+    } else if (opt == "--freeze-after") {
+      good = number(freeze_after);
     } else if (opt == "--protect") {
       for (auto& n : split_list(value)) extra_protect.push_back(n);
     } else {
@@ -225,6 +255,12 @@ ParseResult parse_args(const std::vector<std::string>& args) {
   if (c.idle_s < 0) return fail("--idle must be 0 or more");
   if (c.cooldown_s < 0) return fail("--cooldown must be 0 or more");
   if (c.max_per_cycle < 1) return fail("--max-per-cycle must be 1 or more");
+  c.eco = !no_eco;
+  c.boost = !no_boost;
+  c.freeze = freeze;
+  c.always = always;
+  c.freeze_after_s = freeze_after.value_or(c.freeze_after_s);
+  if (c.freeze_after_s <= 0) return fail("--freeze-after must be more than 0");
 
   r.ok = true;
   return r;
@@ -240,6 +276,8 @@ std::string usage_text() {
         "  autoswap status [options]     show RAM, swap and what could be trimmed\n"
         "  autoswap run    [options]     keep watching RAM and trim when needed (Ctrl+C stops)\n"
         "  autoswap trim <pid>           push one process to swap now\n"
+        "  autoswap power [SECONDS]      measure watts and heat (default 30 s)\n"
+        "  autoswap reset                put every app autoswap slowed or froze back to normal\n"
         "  autoswap help | version\n"
         "\n"
         "Options:\n"
@@ -251,8 +289,13 @@ std::string usage_text() {
         "  --cooldown SEC        wait this long before trimming the same app again\n"
         "  --max-per-cycle N     trim at most N apps per check\n"
         "  --min-rss MB          ignore apps using less than MB of RAM (default 50)\n"
-        "  --protect a,b,c       never trim these apps (adds to the profile's list)\n"
-        "  --dry-run             only print what would be trimmed\n"
+        "  --protect a,b,c       never slow, freeze or trim these apps (adds to the profile's list)\n"
+        "  --no-eco              do not slow background apps\n"
+        "  --no-boost            do not raise the app in use\n"
+        "  --freeze              pause apps idle in the background (off by default)\n"
+        "  --freeze-after SEC    idle this long before freezing (default 600)\n"
+        "  --always              act even when the machine is calm (for testing)\n"
+        "  --dry-run             only print what would be trimmed or slowed\n"
         "  -v, --verbose         print RAM use on every check\n"
         "\n"
         "Profiles:\n";

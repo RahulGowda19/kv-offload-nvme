@@ -14,7 +14,8 @@ Engine::Engine(Platform& platform, Config cfg)
 CycleReport Engine::run_cycle(double now_s) {
   CycleReport r;
   r.memory = platform_.memory_status();
-  const auto procs = platform_.list_processes();
+  procs_ = platform_.list_processes();
+  const auto& procs = procs_;
 
   // Learn idle times on every check, not only under pressure, so the
   // first trim can happen as soon as pressure arrives.

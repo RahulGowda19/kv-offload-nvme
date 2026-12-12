@@ -224,3 +224,16 @@ TEST(select_skips_protected_even_when_largest) {
   CHECK_EQ(v.size(), std::size_t{1});
   if (!v.empty()) CHECK_EQ(v[0].pid, 1002);
 }
+
+TEST(activity_reports_cpu_percent_between_scans) {
+  ActivityTracker t(2.0);
+  ProcessInfo p;
+  p.pid = 5;
+  p.name = "x";
+  p.cpu_time_ms = 1000;
+  t.observe({p}, 0);
+  p.cpu_time_ms = 1500;  // 500 ms over 2 s = 25%
+  t.observe({p}, 2);
+  CHECK(t.cpu_percent(5) > 24.9 && t.cpu_percent(5) < 25.1);
+  CHECK_EQ(t.cpu_percent(99), 0.0);
+}

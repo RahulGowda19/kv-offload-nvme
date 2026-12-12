@@ -33,6 +33,9 @@ class Engine {
   Engine(Platform& platform, Config cfg);
   CycleReport run_cycle(double now_s);
   const Config& config() const { return cfg_; }
+  const ActivityTracker& activity() const { return tracker_; }
+  // The processes seen by the last run_cycle.
+  const std::vector<ProcessInfo>& last_processes() const { return procs_; }
 
  private:
   Platform& platform_;
@@ -40,6 +43,7 @@ class Engine {
   PressureGate gate_;
   ActivityTracker tracker_;
   std::unordered_map<int, double> last_trim_s_;
+  std::vector<ProcessInfo> procs_;
 };
 
 }  // namespace autoswap
