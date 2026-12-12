@@ -1,0 +1,8 @@
+build/
+.cache/
+compile_commands.json
+*.exe
+*.obj
+*.pdb
+/autoswap
+/autoswap_tests
