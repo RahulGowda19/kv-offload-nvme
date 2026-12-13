@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=autoswap
+GenericName=RAM & CPU manager
+Comment=Keeps the app you are using fast when RAM runs out
+Exec=/home/gowda/Documents/GitHub/kv-offload-nvme/build/autoswap run --profile daily
+Icon=utilities-terminal
+Terminal=true
+Type=Application
+Categories=System;Monitor;
+StartupNotify=true
+Keywords=ram;swap;memory;cpu;power;autoswap;

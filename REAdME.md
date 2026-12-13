@@ -351,6 +351,8 @@ $settings = New-ScheduledTaskSettingsSet -RestartCount 99 -RestartInterval (New-
 Register-ScheduledTask -TaskName autoswap -Action $action -Trigger $trigger -Settings $settings -RunLevel Highest
 ```
 
+**Desktop shortcut (optional):** Right-click on your desktop → **New → Shortcut** → browse to `C:\Tools\autoswap.exe` → add `--profile daily` → name it "autoswap". Right-click the shortcut → **Properties → Advanced** → check **"Run as administrator"**. Double-click it to start autoswap.
+
 ### Linux
 
 Trimming needs **kernel 5.10 or newer** (check with `uname -r`). Older kernels
@@ -445,6 +447,18 @@ On sway or Hyprland, also add `exec systemctl --user import-environment
 SWAYSOCK HYPRLAND_INSTANCE_SIGNATURE WAYLAND_DISPLAY DISPLAY` to your config so
 the service can see the app in front.
 
+**Desktop icon (optional):** Run the installer script to put an `autoswap`
+icon on your desktop and in your app menu:
+
+```bash
+./packaging/linux/install-desktop.sh
+```
+
+This creates `~/Desktop/autoswap.desktop` — double-click it to start autoswap
+in a terminal window. To uninstall, delete
+`~/Desktop/autoswap.desktop` and
+`~/.local/share/applications/autoswap.desktop`.
+
 ### macOS
 
 **1. Install the tools:**
@@ -500,6 +514,66 @@ tee ~/Library/LaunchAgents/local.autoswap.plist >/dev/null <<'EOF'
 EOF
 launchctl load ~/Library/LaunchAgents/local.autoswap.plist
 ```
+
+**Desktop icon (optional):** Open **Automator** → create a new **Application** → add a **Run Shell Script** action with:
+
+```bash
+/usr/local/bin/autoswap run --profile daily
+```
+
+Save it as "autoswap.app" to your Desktop. Double-click it to start autoswap.
+
+---
+
+## Installers
+
+You can build installers so other people can install autoswap like a normal app:
+
+```bash
+cmake --build build --target package
+```
+
+This produces:
+
+| Platform | Installer file | Location |
+|----------|---------------|----------|
+| Linux | `autoswap-0.1.0.deb` | `build/` |
+| Linux | `autoswap-0.1.0.tar.gz` | `build/` |
+| Windows | `autoswap-0.1.0-setup.exe` (needs NSIS) | `build/` |
+| macOS | `autoswap-0.1.0.dmg` / `.pkg` | `build/` |
+
+**Linux (Debian/Ubuntu/Mint):**
+
+```bash
+sudo apt install ./build/autoswap-0.1.0.deb
+autoswap check
+```
+
+The DEB installer copies `autoswap` to `/usr/bin/`, grants it `CAP_SYS_NICE`
+so it can trim other apps, and optionally installs a systemd user service for
+auto-start at login.
+
+**Windows:** Build on Windows with NSIS installed:
+
+```powershell
+winget install NSIS
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++
+cmake --build build --target package
+```
+
+This produces `build\autoswap-0.1.0-setup.exe` — a standard Windows installer
+that puts `autoswap.exe` in `C:\Program Files\autoswap\` and adds a Start menu
+entry.
+
+**macOS:** Build on a Mac:
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target package
+```
+
+This produces `build/autoswap-0.1.0.dmg` — drag `autoswap` into `/Applications`
+to install.
 
 ---
 

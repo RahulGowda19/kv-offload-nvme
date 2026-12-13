@@ -75,3 +75,48 @@ if(AUTOSWAP_BUILD_TESTS)
 endif()
 
 install(TARGETS autoswap RUNTIME DESTINATION bin)
+
+# ---------------------------------------------------------------------------
+# CPack installer configuration
+# ---------------------------------------------------------------------------
+set(CPACK_PROJECT_NAME "${PROJECT_NAME}")
+set(CPACK_PACKAGE_NAME "autoswap")
+set(CPACK_PACKAGE_CONTACT "Rahul Gowda <rahul@example.com>")
+set(CPACK_PACKAGE_VENDOR "kv-offload-nvme")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Keeps the app you are using fast when RAM runs out")
+set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${CPACK_PACKAGE_VERSION}")
+
+set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
+set(CPACK_RESOURCE_FILE_README "${CMAKE_CURRENT_SOURCE_DIR}/REAdME.md")
+
+# Linux: DEB + TGZ
+if(UNIX AND NOT APPLE)
+  set(CPACK_GENERATOR "DEB;TGZ" CACHE STRING "CPack generators" FORCE)
+  set(CPACK_DEBIAN_PACKAGE_MAINTAINER "${CPACK_PACKAGE_CONTACT}")
+  set(CPACK_DEBIAN_PACKAGE_DESCRIPTION "${CPACK_PACKAGE_DESCRIPTION_SUMMARY}")
+  set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
+  set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
+  set(CPACK_DEBIAN_PACKAGE_HOMEPAGE "https://github.com/RahulGowda19/kv-offload-nvme")
+  set(CPACK_DEBIAN_PACKAGE_DEPENDS "libc6")
+  set(CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA "${CMAKE_CURRENT_SOURCE_DIR}/packaging/debian/postinst")
+endif()
+
+# Windows: NSIS + ZIP
+if(WIN32)
+  set(CPACK_GENERATOR "NSIS;ZIP" CACHE STRING "CPack generators" FORCE)
+  set(CPACK_NSIS_INSTALL_ROOT "C:\\Program Files\\autoswap")
+  set(CPACK_NSIS_MENU_LINKS "autoswap.exe" "autoswap.exe --help")
+  set(CPACK_NSIS_DISPLAY_NAME "autoswap")
+  set(CPACK_NSIS_PACKAGE_NAME "autoswap-${CPACK_PACKAGE_VERSION}-setup.exe")
+endif()
+
+# macOS: DMG + PKG
+if(APPLE)
+  set(CPACK_GENERATOR "DMG;PKG" CACHE STRING "CPack generators" FORCE)
+  set(CPACK_DMG_VOLUME_NAME "autoswap-${CPACK_PACKAGE_VERSION}")
+  set(CPACK_DMG_FORMAT "UDZO")
+  set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${CPACK_PACKAGE_VERSION}")
+endif()
+
+include(CPack)

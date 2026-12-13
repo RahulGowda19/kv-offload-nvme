@@ -1,0 +1,33 @@
+#!/bin/sh
+# postinst script for autoswap DEB package
+set -e
+
+# Grant CAP_SYS_NICE so autoswap can trim other apps and undo priority changes.
+# This must be re-applied after every upgrade (the binary is replaced).
+if command -v setcap >/dev/null 2>&1; then
+    setcap cap_sys_nice,cap_sys_ptrace+ep /usr/bin/autoswap 2>/dev/null || true
+fi
+
+# Create a systemd user service for auto-start (optional; user can enable it).
+if command -v systemctl >/dev/null 2>&1; then
+    mkdir -p /etc/systemd/user || true
+    cat > /etc/systemd/user/autoswap.service <<'EOF'
+[Unit]
+Description=autoswap: keep the app in use fast (RAM, CPU and heat)
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/autoswap run --profile daily
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target
+EOF
+    systemctl daemon-reload 2>/dev/null || true
+fi
+
+echo "autoswap installed. Run: autoswap check"
+echo "To start at login: systemctl --user enable --now autoswap"
+
+exit 0
